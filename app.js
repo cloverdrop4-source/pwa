@@ -2148,6 +2148,10 @@ ${relationship_context}`;
   ];
   var DEFAULT_META_MODEL = "muse-spark-1.3";
   var VERSION_HISTORY = {
+    "1.73": [
+      "チャット履歴などの保存データを、ブラウザに「消さないで」と頼むようにしました。これまではスマホの空き容量が少なくなると、ブラウザがデータをまとめて消してしまうことがありました。Chrome では何も表示されません（Firefox では最初に一度だけ確認が出ることがあります）。",
+      "ブラウザの設定から自分でデータを消したときは、これまでどおり消えます。大事なチャットは Dropbox 同期やエクスポートでバックアップしておくと安心です。"
+    ],
     "1.72": [
       "GPT-6.1 Terra に対応しました。Sol と Luna の間のモデルで、入力$1／出力$5（キャッシュ読み込み$0.05）です。推論の強さは none〜max から選べます。",
       "Meta の Muse に対応しました。設定の「APIプロバイダー」で「Meta (Muse)」を選び、APIキーを入れると使えます。Muse Spark 1.3（入力$1.25／出力$4.25）、Muse Wonder 1.0（入力$4／出力$20）などを選べ、推定コストも表示されます。",
@@ -5686,6 +5690,18 @@ Reason: [NGの場合の理由]`,
     }
   };
 
+  // src/utils/storage-persist.js
+  async function requestPersistentStorage(storage = globalThis.navigator?.storage) {
+    if (!storage || typeof storage.persist !== "function") return "unsupported";
+    try {
+      if (typeof storage.persisted === "function" && await storage.persisted()) return "already";
+      return await storage.persist() ? "granted" : "denied";
+    } catch {
+      return "error";
+    }
+  }
+  __name(requestPersistentStorage, "requestPersistentStorage");
+
   // src/app-logic/lifecycle.js
   var lifecycleMethods = {
     _setupEventListenersCallCount: 0,
@@ -6251,6 +6267,9 @@ Reason: [NGの場合の理由]`,
         getChat: /* @__PURE__ */ __name(async (id) => console.log(await dbUtils.getChat(id || state.currentChatId)), "getChat")
       };
       registerServiceWorker();
+      requestPersistentStorage().then((result) => {
+        console.log(`[Storage] 保存データの保護: ${result}`);
+      });
       this.imageObserver = new IntersectionObserver(async (entries, observer) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
