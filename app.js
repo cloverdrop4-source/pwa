@@ -1625,6 +1625,8 @@ ${relationship_context}`;
       baiApiKeyContainer: document.getElementById("bai-api-key-container"),
       metaApiKeyInput: document.getElementById("meta-api-key"),
       metaApiKeyContainer: document.getElementById("meta-api-key-container"),
+      tokenreplyApiKeyInput: document.getElementById("tokenreply-api-key"),
+      tokenreplyApiKeyContainer: document.getElementById("tokenreply-api-key-container"),
       xaiApiKeyInput: document.getElementById("xai-api-key"),
       xaiApiKeyContainer: document.getElementById("xai-api-key-container"),
       mistralApiKeyInput: document.getElementById("mistral-api-key"),
@@ -1892,6 +1894,7 @@ ${relationship_context}`;
   var SAKANA_API_BASE_URL = "https://api.sakana.ai/v1/chat/completions";
   var BAI_API_BASE_URL = "https://api.b.ai/v1/chat/completions";
   var META_API_BASE_URL = "https://api.meta.ai/v1/chat/completions";
+  var TOKENREPLY_API_BASE_URL = "https://api.tokenreply.com/v1/chat/completions";
   var DUPLICATE_SUFFIX = " (コピー)";
   var IMPORT_PREFIX = "(取込) ";
   var LIGHT_THEME_COLOR = "#908675";
@@ -2155,6 +2158,13 @@ ${relationship_context}`;
     { value: "qwen3.8-flash", label: "Qwen3.8 Flash" }
   ];
   var DEFAULT_BAI_MODEL = "glm-5.3-flash";
+  var TOKENREPLY_MODELS = [
+    { value: "gemini-3.8-flash", label: "Gemini 3.8 Flash (TokenReply)" },
+    { value: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro Preview (TokenReply)" },
+    { value: "gemini-4-argon", label: "Gemini 4 Argon (TokenReply)" },
+    { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 (TokenReply)" }
+  ];
+  var DEFAULT_TOKENREPLY_MODEL = "gemini-3.8-flash";
   var META_MODELS = [
     { value: "muse-spark-1.3", label: "Muse Spark 1.3 (最新・推奨)" },
     { value: "muse-wonder-1.0", label: "Muse Wonder 1.0 (最上位・プレビュー)" },
@@ -2164,6 +2174,11 @@ ${relationship_context}`;
   ];
   var DEFAULT_META_MODEL = "muse-spark-1.3";
   var VERSION_HISTORY = {
+    "1.78": [
+      "TokenReply に対応しました。設定の「APIプロバイダー」で TokenReply を選び、TokenReply のコンソールで発行したAPIキーを入力すると使えます。接続先（https://api.tokenreply.com/v1）はアプリ側で設定済みなので、入力するのはAPIキーだけです。",
+      "TokenReply で使えるモデルはプランやAPIキーごとに違います。APIキーを入れてから「すべてのプロバイダーのモデルを取得」を押すと、使えるモデルが一覧に出ます。一覧に無いものは「追加モデル」にモデルIDを書いてください。",
+      "TokenReply 経由のメッセージは、ⓘ の推定コストに金額を出しません。TokenReply は独自の料金体系（無料モデルや月額プランあり）のためです。トークン数はこれまでどおり数えます。要約・メモリ学習・タイトル自動生成も TokenReply のまま動きます。"
+    ],
     "1.77": [
       "Gemini 4 Neon に対応しました。Carbon と Hydrogen の間の位置づけの新しいモデルで、入力$3／出力$15（無料枠では使えません）。思考の深さは low / medium / high / xhigh から選べます。",
       "GPT-6.2 Astra と GPT-6.2 Sol に対応しました。Astra は入力$8／出力$40（GPT-6 Astra より2割安）、Sol は入力$2／出力$10 です。推論の強さは low / medium / high から選べます。",
@@ -2489,6 +2504,7 @@ ${relationship_context}`;
       sakanaApiKey: "",
       baiApiKey: "",
       metaApiKey: "",
+      tokenreplyApiKey: "",
       modelName: DEFAULT_MODEL,
       systemPrompt: "",
       temperature: null,
@@ -4661,6 +4677,9 @@ Reason: [NGの場合の理由]`,
       if (elements.metaApiKeyInput) {
         elements.metaApiKeyInput.value = state.settings.metaApiKey || "";
       }
+      if (elements.tokenreplyApiKeyInput) {
+        elements.tokenreplyApiKeyInput.value = state.settings.tokenreplyApiKey || "";
+      }
       this.renderVersionHistory();
       if (elements.mistralApiKeyInput) {
         elements.mistralApiKeyInput.value = state.settings.mistralApiKey || "";
@@ -5664,7 +5683,7 @@ Reason: [NGの場合の理由]`,
     },
     getCurrentUiSettings() {
       const settings = {};
-      const stringKeys = ["apiProvider", "apiKey", "zaiApiKey", "openrouterApiKey", "bedrockAccessKey", "bedrockSecretKey", "bedrockRegion", "openaiApiKey", "anthropicApiKey", "anthropicCacheTTL", "anthropicEffort", "novelaiApiKey", "novelaiModel", "groqApiKey", "deepseekApiKey", "xaiApiKey", "mistralApiKey", "sakanaApiKey", "baiApiKey", "metaApiKey", "modelName", "dummyUser", "dummyModel", "additionalModels", "historySortOrder", "fontFamily", "proofreadingModelName", "proofreadingSystemInstruction", "googleSearchApiKey", "googleSearchEngineId", "headerColor", "thoughtTranslationModel", "summaryModelName", "summarySystemPrompt"];
+      const stringKeys = ["apiProvider", "apiKey", "zaiApiKey", "openrouterApiKey", "bedrockAccessKey", "bedrockSecretKey", "bedrockRegion", "openaiApiKey", "anthropicApiKey", "anthropicCacheTTL", "anthropicEffort", "novelaiApiKey", "novelaiModel", "groqApiKey", "deepseekApiKey", "xaiApiKey", "mistralApiKey", "sakanaApiKey", "baiApiKey", "metaApiKey", "tokenreplyApiKey", "modelName", "dummyUser", "dummyModel", "additionalModels", "historySortOrder", "fontFamily", "proofreadingModelName", "proofreadingSystemInstruction", "googleSearchApiKey", "googleSearchEngineId", "headerColor", "thoughtTranslationModel", "summaryModelName", "summarySystemPrompt"];
       const numberKeys = ["temperature", "maxTokens", "topK", "topP", "thinkingBudget", "maxRetries", "maxBackoffDelaySeconds", "overlayOpacity", "messageOpacity"];
       const booleanKeys = ["enterToSend", "darkMode", "geminiEnableGrounding", "geminiEnableFunctionCalling", "enableSwipeNavigation", "enableProofreading", "enableAutoRetry", "useFixedRetryDelay", "reverseDummyOrder", "concatDummyModel", "dummyEnabled", "includeThoughts", "enableThoughtTranslation", "applyDummyToProofread", "applyDummyToTranslate", "forceFunctionCalling", "autoScroll", "enableWideMode", "enableSummaryButton"];
       settings.systemPrompt = elements.systemPromptDefaultTextarea.value.trim();
@@ -6005,6 +6024,7 @@ Reason: [NGの場合の理由]`,
       const isSakana = provider === "sakana";
       const isBai = provider === "bai";
       const isMeta = provider === "meta";
+      const isTokenReply = provider === "tokenreply";
       const containers = [
         [elements.geminiApiKeyContainer, isGemini2],
         [elements.zaiApiKeyContainer, isZai],
@@ -6018,7 +6038,8 @@ Reason: [NGの場合の理由]`,
         [elements.mistralApiKeyContainer, isMistral],
         [elements.sakanaApiKeyContainer, isSakana],
         [elements.baiApiKeyContainer, isBai],
-        [elements.metaApiKeyContainer, isMeta]
+        [elements.metaApiKeyContainer, isMeta],
+        [elements.tokenreplyApiKeyContainer, isTokenReply]
       ];
       containers.forEach(([el, show]) => {
         if (el) el.classList.toggle("hidden", !show);
@@ -6118,6 +6139,8 @@ Reason: [NGの場合の理由]`,
         models = BAI_MODELS;
       } else if (provider === "meta") {
         models = META_MODELS;
+      } else if (provider === "tokenreply") {
+        models = TOKENREPLY_MODELS;
       } else if (provider === "sakana") {
         models = SAKANA_MODELS;
       } else {
@@ -6193,6 +6216,8 @@ Reason: [NGの場合の理由]`,
         defaultModel = DEFAULT_BAI_MODEL;
       } else if (provider === "meta") {
         defaultModel = DEFAULT_META_MODEL;
+      } else if (provider === "tokenreply") {
+        defaultModel = DEFAULT_TOKENREPLY_MODEL;
       } else if (provider === "sakana") {
         defaultModel = DEFAULT_SAKANA_MODEL;
       } else {
@@ -6744,6 +6769,7 @@ Reason: [NGの場合の理由]`,
         sakanaApiKey: { element: elements.sakanaApiKeyInput, event: "input" },
         baiApiKey: { element: elements.baiApiKeyInput, event: "input" },
         metaApiKey: { element: elements.metaApiKeyInput, event: "input" },
+        tokenreplyApiKey: { element: elements.tokenreplyApiKeyInput, event: "input" },
         modelName: {
           element: elements.modelNameSelect,
           event: "change",
@@ -9424,7 +9450,8 @@ AI: ${firstModelContent}`;
             zai: state.settings.zaiApiKey || state.settings.apiKey,
             sakana: state.settings.sakanaApiKey,
             bai: state.settings.baiApiKey,
-            meta: state.settings.metaApiKey
+            meta: state.settings.metaApiKey,
+            tokenreply: state.settings.tokenreplyApiKey
           };
           const baseUrlMap = {
             openai: "https://api.openai.com/v1/chat/completions",
@@ -9436,7 +9463,8 @@ AI: ${firstModelContent}`;
             zai: ZAI_API_BASE_URL,
             sakana: SAKANA_API_BASE_URL,
             bai: BAI_API_BASE_URL,
-            meta: META_API_BASE_URL
+            meta: META_API_BASE_URL,
+            tokenreply: TOKENREPLY_API_BASE_URL
           };
           const apiKey = apiKeyMap[provider];
           const baseUrl = baseUrlMap[provider];
@@ -11080,6 +11108,17 @@ ${knowledgeText}`;
             extraHeaders: /* @__PURE__ */ __name(() => ({}), "extraHeaders"),
             verboseError: true
           }, messagesForApi, generationConfig, systemInstruction, forceCalling, signal);
+        case "tokenreply":
+          return await this._callOpenAICompatibleWithTools({
+            label: "TokenReply",
+            baseUrl: TOKENREPLY_API_BASE_URL,
+            defaultModel: DEFAULT_TOKENREPLY_MODEL,
+            getApiKey: /* @__PURE__ */ __name(() => state.settings.tokenreplyApiKey, "getApiKey"),
+            missingKeyMessage: "TokenReply APIキーが設定されていません。設定画面の「APIプロバイダー」で TokenReply を選び、APIキーを入力してください。",
+            missingModelMessage: "TokenReply のモデルIDが選択されていません。設定でAPIキーを入力し、「すべてのプロバイダーのモデルを取得」を押すと利用できるモデルが一覧に出ます。",
+            extraHeaders: /* @__PURE__ */ __name(() => ({}), "extraHeaders"),
+            verboseError: true
+          }, messagesForApi, generationConfig, systemInstruction, forceCalling, signal);
         default:
           return await this.callGeminiApi(messagesForApi, generationConfig, systemInstruction, tools, forceCalling, signal, onChunk);
       }
@@ -11175,6 +11214,7 @@ ${body}`;
     sakana: DEFAULT_SAKANA_MODEL,
     bai: DEFAULT_BAI_MODEL,
     meta: DEFAULT_META_MODEL,
+    tokenreply: DEFAULT_TOKENREPLY_MODEL,
     openrouter: DEFAULT_OPENROUTER_MODEL
   };
   function isRetiredModelError(errorMessage) {
@@ -14284,7 +14324,7 @@ ${msg}`);
     }
   }
   __name(getUsageRange, "getUsageRange");
-  var UNPRICED_PROVIDERS = ["bai"];
+  var UNPRICED_PROVIDERS = ["bai", "tokenreply"];
   function calcMessageCost(msg) {
     if (msg?.provider && UNPRICED_PROVIDERS.includes(msg.provider)) return null;
     const pricing = getPricing(msg?.modelName, msg?.timestamp);
@@ -14361,7 +14401,8 @@ ${msg}`);
       zai: state.settings.zaiApiKey || state.settings.apiKey,
       sakana: state.settings.sakanaApiKey,
       bai: state.settings.baiApiKey,
-      meta: state.settings.metaApiKey
+      meta: state.settings.metaApiKey,
+      tokenreply: state.settings.tokenreplyApiKey
     };
     const urls = {
       openai: "https://api.openai.com/v1/chat/completions",
@@ -14373,7 +14414,8 @@ ${msg}`);
       zai: ZAI_API_BASE_URL,
       sakana: SAKANA_API_BASE_URL,
       bai: BAI_API_BASE_URL,
-      meta: META_API_BASE_URL
+      meta: META_API_BASE_URL,
+      tokenreply: TOKENREPLY_API_BASE_URL
     };
     return { apiKey: keys[provider], baseUrl: urls[provider] };
   }
@@ -14450,6 +14492,7 @@ ${msg}`);
   __name(runAuxiliaryCompletion, "runAuxiliaryCompletion");
   function inferProviderFromModel(model, fallback) {
     if (!model) return fallback;
+    if (fallback === "tokenreply") return fallback;
     const m = model.toLowerCase();
     if (m.startsWith("claude")) return "anthropic";
     if (m.startsWith("deepseek")) return "deepseek";
@@ -16464,7 +16507,8 @@ ${pageText}
             { key: "xai", url: "https://api.x.ai/v1/models", apiKey: state.settings.xaiApiKey },
             { key: "mistral", url: "https://api.mistral.ai/v1/models", apiKey: state.settings.mistralApiKey },
             { key: "bai", url: "https://api.b.ai/v1/models", apiKey: state.settings.baiApiKey },
-            { key: "meta", url: "https://api.meta.ai/v1/models", apiKey: state.settings.metaApiKey }
+            { key: "meta", url: "https://api.meta.ai/v1/models", apiKey: state.settings.metaApiKey },
+            { key: "tokenreply", url: "https://api.tokenreply.com/v1/models", apiKey: state.settings.tokenreplyApiKey }
           ];
           for (const p of compatList) {
             if (p.apiKey) await fetchOpenAICompat(p.url, p.apiKey, p.key, null);
@@ -16523,14 +16567,14 @@ ${pageText}
       if (apiProvSelect) {
         const updateKeyVisibility = /* @__PURE__ */ __name(() => {
           const p = apiProvSelect.value;
-          ["gemini", "zai", "openrouter", "bedrock", "openai", "anthropic", "groq", "deepseek", "xai", "mistral", "sakana", "bai", "meta"].forEach((prov) => {
+          ["gemini", "zai", "openrouter", "bedrock", "openai", "anthropic", "groq", "deepseek", "xai", "mistral", "sakana", "bai", "meta", "tokenreply"].forEach((prov) => {
             document.getElementById(`${prov}-api-key-container`)?.classList.toggle("hidden", p !== prov);
           });
         }, "updateKeyVisibility");
         apiProvSelect.addEventListener("change", updateKeyVisibility);
         setTimeout(updateKeyVisibility, 500);
       }
-      const providers = ["gemini", "zai", "openrouter", "bedrock", "openai", "anthropic", "groq", "deepseek", "xai", "mistral", "sakana", "bai", "meta"];
+      const providers = ["gemini", "zai", "openrouter", "bedrock", "openai", "anthropic", "groq", "deepseek", "xai", "mistral", "sakana", "bai", "meta", "tokenreply"];
       const defaultModelLists = {
         // ここは「追加モデル」の初期値として実際に保存される。提供終了したモデルを
         // 置くと、新しく使い始めた人の一覧が最初から使えないモデルで埋まるため、

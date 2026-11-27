@@ -35,7 +35,7 @@
                 console.error("AWS Bedrock Runtime SDKの読み込みに失敗しました:", err);
             });
     </script>
-    <script src="app.js?v=1.25.75" defer></script>
+    <script src="app.js?v=1.25.76" defer></script>
 </head>
 <body>
     <div class="app-container">
@@ -290,6 +290,7 @@
                             <option value="sakana">Sakana (fugu)</option>
                             <option value="bai">B.AI</option>
                             <option value="meta">Meta (Muse)</option>
+                            <option value="tokenreply">TokenReply</option>
                         </select>
                         <div id="api-usage-container" class="api-usage-container hidden" style="margin-top:10px;">
                             <p id="api-usage-text" class="api-usage-text"></p>
@@ -465,6 +466,17 @@
                             </p>
                             <label for="meta-custom-models" style="margin-top: 15px;">▼ 追加モデル (カンマ区切り):</label>
                             <textarea id="meta-custom-models" placeholder="例: muse-spark-1.1"></textarea>
+                        </div>
+
+                        <div id="tokenreply-api-key-container" class="hidden">
+                            <label for="tokenreply-api-key">TokenReply APIキー:</label>
+                            <input type="password" autocomplete="new-password" id="tokenreply-api-key" placeholder="..." aria-label="TokenReply APIキー">
+                            <p style="font-size: 11px; color: var(--text-secondary); margin-top: 8px;">
+                                ※ APIキーは <a href="https://www.tokenreply.com/console/api-keys" target="_blank" rel="noopener noreferrer">TokenReply コンソール</a> から取得できます（接続先 https://api.tokenreply.com/v1 は入力不要です）。<br>
+                                ※ 使えるモデルはプランやAPIキーごとに違います。キーを入力したあと下の「すべてのプロバイダーのモデルを取得」を押すと、使えるモデルが一覧に出ます。
+                            </p>
+                            <label for="tokenreply-custom-models" style="margin-top: 15px;">▼ 追加モデル (カンマ区切り):</label>
+                            <textarea id="tokenreply-custom-models" placeholder="例: gemini-3.8-flash, claude-sonnet-5-5"></textarea>
                         </div>
 
                         <div style="border-top: 1px dashed var(--border-color); padding-top: 15px; margin-top: 15px;">
