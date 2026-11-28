@@ -35,7 +35,7 @@
                 console.error("AWS Bedrock Runtime SDKの読み込みに失敗しました:", err);
             });
     </script>
-    <script src="app.js?v=1.25.76" defer></script>
+    <script src="app.js?v=1.25.77" defer></script>
 </head>
 <body>
     <div class="app-container">
@@ -784,6 +784,27 @@
                                 連携を解除
                             </button>
                         </div>
+                    </div>
+
+                    <!-- 全データのファイル書き出し・取り込み（Dropbox なしで使える） -->
+                    <div id="backup-file-section" style="margin-top: 24px;">
+                        <h4 style="margin: 0 0 8px;">ファイルで移す・バックアップ</h4>
+                        <p style="font-size: 0.85em; line-height: 1.6; color: var(--text-secondary); margin: 0;">
+                            全チャット・設定・プロファイル・メモリ・プロジェクト（ナレッジ含む）・画像を1つのファイルにまとめて書き出し、別の端末で取り込めます。Dropbox は不要です。<br>
+                            ⚠️ 取り込むと、その端末の全データがファイルの内容に<strong>置き換わります</strong>（足し合わせではありません）。<br>
+                            ⚠️ ファイルにはAPIキーも含まれます。人に渡さないでください。
+                        </p>
+                        <div class="sync-actions" style="margin-top: 12px; grid-template-columns: 1fr;">
+                            <button id="backup-export-btn" type="button">
+                                <span class="material-symbols-outlined">upload</span>
+                                全データをファイルに書き出す
+                            </button>
+                            <button id="backup-import-btn" type="button">
+                                <span class="material-symbols-outlined">download</span>
+                                ファイルから全データを取り込む
+                            </button>
+                        </div>
+                        <input type="file" id="backup-import-input" accept=".json,application/json" class="hidden">
                     </div>
                 </div>
 

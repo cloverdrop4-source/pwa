@@ -1822,6 +1822,9 @@ ${relationship_context}`;
       dropboxSyncBtn: document.getElementById("dropbox-sync-btn"),
       dropboxRestoreBtn: document.getElementById("dropbox-restore-btn"),
       dropboxDisconnectBtn: document.getElementById("dropbox-disconnect-btn"),
+      backupExportBtn: document.getElementById("backup-export-btn"),
+      backupImportBtn: document.getElementById("backup-import-btn"),
+      backupImportInput: document.getElementById("backup-import-input"),
       syncStatusHeaderIcon: document.getElementById("sync-status-header-icon"),
       syncStatusSettingsIcon: document.getElementById("sync-status-settings-icon"),
       dropboxSyncFrequencySelect: document.getElementById("dropbox-sync-frequency"),
@@ -2174,6 +2177,11 @@ ${relationship_context}`;
   ];
   var DEFAULT_META_MODEL = "muse-spark-1.3";
   var VERSION_HISTORY = {
+    "1.79": [
+      "全データを1つのファイルに書き出し・取り込みできるようにしました。設定の「データ同期」にある「全データをファイルに書き出す」「ファイルから全データを取り込む」を使います。Dropbox は要りません。",
+      "書き出すのは、全チャット（画像・添付も含む）、設定、プロファイル、メモリ、プロジェクト（名前・システムプロンプト・ナレッジとチャットの分類）です。",
+      "取り込むと、その端末の全データがファイルの内容に置き換わります。ファイルにはAPIキーも含まれるので、人に渡さないでください。"
+    ],
     "1.78": [
       "TokenReply に対応しました。設定の「APIプロバイダー」で TokenReply を選び、TokenReply のコンソールで発行したAPIキーを入力すると使えます。接続先（https://api.tokenreply.com/v1）はアプリ側で設定済みなので、入力するのはAPIキーだけです。",
       "TokenReply で使えるモデルはプランやAPIキーごとに違います。APIキーを入れてから「すべてのプロバイダーのモデルを取得」を押すと、使えるモデルが一覧に出ます。一覧に無いものは「追加モデル」にモデルIDを書いてください。",
@@ -7277,6 +7285,13 @@ Reason: [NGの場合の理由]`,
           }
         });
       });
+      elements.backupExportBtn?.addEventListener("click", () => appLogic.exportAllDataToFile());
+      elements.backupImportBtn?.addEventListener("click", () => elements.backupImportInput?.click());
+      elements.backupImportInput?.addEventListener("change", (event) => {
+        const file = event.target.files[0];
+        event.target.value = null;
+        if (file) appLogic.importAllDataFromFile(file);
+      });
       elements.dropboxRestoreBtn.addEventListener("click", async () => {
         const confirmed = await uiUtils.showCustomConfirm("クラウドのデータでローカルを上書きします。ローカルの変更は失われます。続けますか？");
         if (!confirmed) return;
@@ -8504,11 +8519,14 @@ URL、認証情報、Forge/Reforgeの起動オプション(--listen)を確認し
         throw new Error("データのエクスポート準備に失敗しました。");
       }
     },
-    async importDataFromString(jsonString) {
+    // options.assetSource: Map<assetId, Blob>。渡されたときは画像を Dropbox からではなく
+    // ここから取る（全データのファイル取り込みで使う）。jsonString は解析済みオブジェクトでもよい
+    async importDataFromString(jsonString, options = {}) {
       console.log("[Data Import V2] 文字列からのデータインポートを開始します。");
       uiUtils.showProgressDialog("インポートデータを準備中...");
+      const assetSource = options.assetSource || null;
       try {
-        const parsedData = JSON.parse(jsonString);
+        const parsedData = typeof jsonString === "string" ? JSON.parse(jsonString) : jsonString;
         if (parsedData.version !== "2.0" || !parsedData.data) {
           throw new Error("インポートデータの形式が無効か、バージョンが古いです。");
         }
@@ -8549,9 +8567,9 @@ URL、認証情報、Forge/Reforgeの起動オプション(--listen)を確認し
         if (assetsToDownloadIds.length > 0) {
           for (let i = 0; i < assetsToDownloadIds.length; i++) {
             const assetId = assetsToDownloadIds[i];
-            uiUtils.updateProgressMessage(`アセットをダウンロード中 (${i + 1}/${assetsToDownloadIds.length})`);
+            uiUtils.updateProgressMessage(assetSource ? `画像を復元中 (${i + 1}/${assetsToDownloadIds.length})` : `アセットをダウンロード中 (${i + 1}/${assetsToDownloadIds.length})`);
             try {
-              const blob = await window.dropboxApi.downloadAsset(assetId);
+              const blob = assetSource ? assetSource.get(assetId) || null : await window.dropboxApi.downloadAsset(assetId);
               if (blob) {
                 downloadedAssets.set(assetId, blob);
               } else {
@@ -8576,8 +8594,8 @@ URL、認証情報、Forge/Reforgeの起動オプション(--listen)を確認し
         if (error && error.missingAssetInfo) {
           const detailLines = Object.entries(error.missingAssetInfo).map(([chatTitle, ids]) => `・${chatTitle}: ${ids.length}件の画像が不足`).join("\n");
           const message = [
-            "必要な画像アセットが不足しているため同期を中止しました。",
-            "ネットワーク状況またはDropbox上のアセット状態を確認し、再度同期をお試しください。",
+            assetSource ? "ファイル内の画像データが不足しているため取り込みを中止しました（この端末のデータは変更していません）。" : "必要な画像アセットが不足しているため同期を中止しました。",
+            assetSource ? "書き出し元の端末でもう一度「全データをファイルに書き出す」を実行し、新しいファイルで取り込んでください。" : "ネットワーク状況またはDropbox上のアセット状態を確認し、再度同期をお試しください。",
             "不足している画像一覧:",
             detailLines
           ].join("\n");
@@ -15062,6 +15080,147 @@ ${summaryText}` : summaryText;
     }
   };
 
+  // src/app-logic/backup.js
+  var BACKUP_FORMAT = "pwa-lily-full-backup";
+  var BACKUP_FORMAT_VERSION = 1;
+  function backupFileName(date = /* @__PURE__ */ new Date()) {
+    const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
+    return `pwa-lily-backup-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}.json`;
+  }
+  __name(backupFileName, "backupFileName");
+  function formatFileSize2(bytes) {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+  }
+  __name(formatFileSize2, "formatFileSize");
+  function inspectBackup(parsed) {
+    if (!parsed || typeof parsed !== "object" || parsed.format !== BACKUP_FORMAT) {
+      throw new Error("PWA-lily の全データバックアップファイルではありません。設定の「全データをファイルに書き出す」で作ったファイルを選んでください。");
+    }
+    if (typeof parsed.formatVersion !== "number" || parsed.formatVersion > BACKUP_FORMAT_VERSION) {
+      throw new Error("このファイルは新しい版のアプリで書き出されたため読み込めません。アプリを最新にしてから取り込んでください。");
+    }
+    const meta = parsed.metadata;
+    if (!meta || meta.version !== "2.0" || !meta.data) {
+      throw new Error("バックアップファイルの中身が壊れているか、形式が違います。");
+    }
+    const d = meta.data;
+    return {
+      chats: (d.chats || []).length,
+      projects: (d.projects || []).length,
+      profiles: (d.profiles || []).length,
+      images: Object.keys(parsed.assets || {}).length,
+      exportedAt: parsed.exportedAt || meta.exportedAt || null
+    };
+  }
+  __name(inspectBackup, "inspectBackup");
+  var backupMethods = {
+    async exportAllDataToFile() {
+      if (state.sync && state.sync.isSyncing) {
+        return uiUtils.showCustomAlert("Dropbox と同期中です。同期が終わってからもう一度お試しください。");
+      }
+      uiUtils.showProgressDialog("全データを集めています...");
+      try {
+        const { metadataJson, localAssets } = await this._prepareExportData();
+        const exportedAt = /* @__PURE__ */ new Date();
+        const parts = [
+          `{"format":${JSON.stringify(BACKUP_FORMAT)},"formatVersion":${BACKUP_FORMAT_VERSION},"exportedAt":${JSON.stringify(exportedAt.toISOString())},"metadata":`,
+          metadataJson,
+          ',"assets":{'
+        ];
+        const entries = [...localAssets.entries()].filter(([, v]) => v && v.blob);
+        let first = true;
+        for (let i = 0; i < entries.length; i++) {
+          const [assetId, { blob }] = entries[i];
+          uiUtils.updateProgressMessage(`画像をまとめています (${i + 1}/${entries.length})`);
+          try {
+            const data = await this.fileToBase64(blob);
+            parts.push(`${first ? "" : ","}${JSON.stringify(assetId)}:${JSON.stringify({ mimeType: blob.type || "application/octet-stream", data })}`);
+            first = false;
+          } catch (e) {
+            console.error(`[Backup] 画像(ID: ${assetId})の変換に失敗しました。`, e);
+          }
+        }
+        parts.push("}}");
+        uiUtils.updateProgressMessage("ファイルを保存しています...");
+        const file = new Blob(parts, { type: "application/json" });
+        const url = URL.createObjectURL(file);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = backupFileName(exportedAt);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 6e4);
+        uiUtils.hideProgressDialog();
+        const sizeText = formatFileSize2(file.size);
+        console.log(`[Backup] 書き出し完了: ${a.download} (${sizeText}, 画像 ${entries.length} 件)`);
+        await uiUtils.showCustomAlert(`全データを書き出しました（${a.download}、約${sizeText}）。
+
+このファイルにはAPIキーも含まれます。人に渡したり、誰でも見られる場所に置いたりしないでください。`);
+      } catch (error) {
+        uiUtils.hideProgressDialog();
+        console.error("[Backup] 書き出しに失敗しました:", error);
+        await uiUtils.showCustomAlert(`書き出しに失敗しました: ${error.message || error}`);
+      }
+    },
+    async importAllDataFromFile(file) {
+      if (!file) return;
+      if (state.sync && state.sync.isSyncing) {
+        return uiUtils.showCustomAlert("Dropbox と同期中です。同期が終わってからもう一度お試しください。");
+      }
+      let parsed, summary;
+      uiUtils.showProgressDialog("ファイルを読み込んでいます...");
+      try {
+        parsed = JSON.parse(await file.text());
+        summary = inspectBackup(parsed);
+      } catch (error) {
+        uiUtils.hideProgressDialog();
+        const msg = error instanceof SyntaxError ? "ファイルを読み取れませんでした。壊れているか、別の種類のファイルです。" : error.message;
+        return uiUtils.showCustomAlert(`取り込めません: ${msg}`);
+      }
+      uiUtils.hideProgressDialog();
+      const when = summary.exportedAt ? new Date(summary.exportedAt).toLocaleString("ja-JP") : "不明";
+      const confirmed = await uiUtils.showCustomConfirm(
+        `この端末の全データを、ファイルの内容で置き換えます。
+
+書き出した日時: ${when}
+チャット ${summary.chats} 件 / プロジェクト ${summary.projects} 件 / プロファイル ${summary.profiles} 件 / 画像 ${summary.images} 件
+
+この端末にだけあるチャットや設定は消えます（元に戻せません）。必要なら先にこの端末でも書き出しておいてください。続けますか？`
+      );
+      if (!confirmed) return;
+      try {
+        uiUtils.showProgressDialog("画像を準備しています...");
+        const assetSource = /* @__PURE__ */ new Map();
+        const assetEntries = Object.entries(parsed.assets || {});
+        for (let i = 0; i < assetEntries.length; i++) {
+          const [assetId, a] = assetEntries[i];
+          if (!a || typeof a.data !== "string") continue;
+          if (i % 20 === 0) uiUtils.updateProgressMessage(`画像を準備しています (${i + 1}/${assetEntries.length})`);
+          try {
+            assetSource.set(assetId, await this.base64ToBlob(a.data, a.mimeType || "application/octet-stream"));
+          } catch (e) {
+            console.error(`[Backup] 画像(ID: ${assetId})の復元に失敗しました。`, e);
+          }
+        }
+        parsed.assets = null;
+        await this.importDataFromString(parsed.metadata, { assetSource });
+        const tokens = await dbUtils.getSetting("dropboxTokens");
+        await dbUtils.saveSetting("syncIsDirty", !!(tokens && tokens.value));
+        await dbUtils.saveSetting("activeProjectId", null);
+        uiUtils.hideProgressDialog();
+        await uiUtils.showCustomAlert("全データを取り込みました。アプリを再起動します。");
+        sessionStorage.setItem("isSyncReload", "true");
+        window.location.reload();
+      } catch (error) {
+        uiUtils.hideProgressDialog();
+        console.error("[Backup] 取り込みに失敗しました:", error);
+        await uiUtils.showCustomAlert(`取り込みに失敗しました: ${error.message || error}`);
+      }
+    }
+  };
+
   // src/app-logic.js
   var appLogic = Object.assign(
     {},
@@ -15072,7 +15231,8 @@ ${summaryText}` : summaryText;
     messageMethods,
     attachmentMethods,
     mediaMethods,
-    memoryMethods
+    memoryMethods,
+    backupMethods
   );
 
   // src/db.js
